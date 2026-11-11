@@ -1,15 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DAD_CAPABILITIES, DAD_DEFAULT_LOGO_URL, usesReservedId, RESERVED_ID_PREFIX } from '../manifest.js';
+import { DAD_CAPABILITIES, usesReservedId, RESERVED_ID_PREFIX } from '../manifest.js';
 import { httpAddonTemplate, jsAddonTemplate } from './templates.js';
 
 const ID_RE = /^[a-z0-9]+(\.[a-z0-9-]+)+$/;
 
 /**
  * The field guide `dad init` prints. A dev reads this once at scaffold time
- * instead of discovering injected defaults (the logo) or required shapes
- * (capabilities, bare baseUrl) later in the docs - nothing here is a surprise
- * the SDK does behind their back.
+ * instead of discovering required shapes (capabilities, bare baseUrl) later
+ * in the docs - nothing here is a surprise the SDK does behind their back.
  */
 function printManifestGuide(manifestJson: string): void {
   const manifest = JSON.parse(manifestJson) as Record<string, unknown>;
@@ -36,7 +35,7 @@ function printManifestGuide(manifestJson: string): void {
   rows.push(
     ['capabilities', `any of: ${DAD_CAPABILITIES.join(', ')}`],
     ['apiKey', 'optional { required, pageUrl } - required:true still installs, but the addon is locked until the user provides a key'],
-    ['logo', `optional HTTPS - omit it and the shared default is injected (${DAD_DEFAULT_LOGO_URL})`],
+    ['logo', 'optional HTTPS - your addon icon; the client shows its own default when omitted'],
   );
 
   console.log(`\n manifest.json - every field you control:`);

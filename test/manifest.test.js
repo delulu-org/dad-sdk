@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateManifest, withDefaultLogo, DAD_DEFAULT_LOGO_URL } from '../dist/index.js';
+import { validateManifest } from '../dist/index.js';
 
 test('validates a compliant HTTP DAD Manifest (e.g. Cinemeta)', () => {
   const cinemetaHttpManifest = {
@@ -212,11 +212,10 @@ test('manifest logo must be HTTPS if present', () => {
   assert.equal(validateManifest(base).valid, true, 'logo is optional - omitting it is fine');
 });
 
-test('"no logo" means the same thing to validateManifest and withDefaultLogo', () => {
-  // The two used to disagree: withDefaultLogo treated null / '' / whitespace as
-  // "unset" and injected the DAD default, while validateManifest REJECTED '' and
-  // whitespace - so a developer who wrote "logo": "" got a hard validation error
-  // for the exact value the SDK would have happily defaulted.
+test('all unset logo forms validate as-is - the client owns the fallback', () => {
+  // The SDK is contract-pure: undefined / null / '' / whitespace all mean
+  // "no logo" and pass validation untouched. The React client renders its
+  // own static default when the installed manifest has no logo.
   const base = {
     id: 'org.example.logo-unset',
     name: 'Logo Unset',
@@ -228,18 +227,12 @@ test('"no logo" means the same thing to validateManifest and withDefaultLogo', (
   const unsetForms = [undefined, null, '', '   '];
 
   for (const logo of unsetForms) {
-    const manifest = { ...base, logo };
-    const res = validateManifest(manifest);
+    const res = validateManifest({ ...base, logo });
     assert.equal(res.valid, true, `logo ${JSON.stringify(logo)} must be treated as unset: ${res.errors.join(', ')}`);
-    assert.equal(
-      withDefaultLogo(manifest).logo,
-      DAD_DEFAULT_LOGO_URL,
-      `logo ${JSON.stringify(logo)} must fall back to the DAD default`
-    );
   }
 
-  // A real value is left completely alone.
-  assert.equal(withDefaultLogo({ ...base, logo: 'https://example.com/logo.png' }).logo, 'https://example.com/logo.png');
+  // A real value must be a HTTPS URL - shape is the SDK's contract job.
+  assert.equal(validateManifest({ ...base, logo: 'https://example.com/logo.png' }).valid, true);
 });
 
 test('a non-string logo is rejected with exactly ONE clear error', () => {

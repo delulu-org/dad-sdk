@@ -1,4 +1,4 @@
-import { HttpDadManifest, JsDadManifest, DadManifest, DadCapability, validateManifest, withDefaultLogo } from './manifest.js';
+import { HttpDadManifest, JsDadManifest, DadManifest, DadCapability, validateManifest } from './manifest.js';
 import { DadError, DadErrorCode, DAD_ERROR_STATUS, isErrorResponse, looksLikeErrorPayload, validateErrorResponse } from './errors.js';
 import {
   DadRequest,
@@ -110,23 +110,22 @@ function assertAddonDefinition(def: AnyAddonDefinition): void {
 
 /**
  * Define a type-safe HTTP DAD Addon.
- * `logo` is guaranteed non-null: the developer's own logo when provided,
- * otherwise the DAD default (`withDefaultLogo`).
+ * The manifest is validated as-is: `logo` is the developer's choice, and the
+ * client renders its own static default when it is omitted.
  */
 export function defineHttpAddon(def: HttpAddonDefinition): HttpAddonDefinition {
-  const normalized = { ...def, manifest: withDefaultLogo(def.manifest) };
-  assertAddonDefinition(normalized);
-  return normalized;
+  assertAddonDefinition(def);
+  return def;
 }
 
 /**
  * Define a type-safe JavaScript DAD Addon for execution inside Delulu Core's QuickJS sandbox.
- * `logo` is guaranteed non-null: the developer's own logo when provided,
- * otherwise the DAD default (`withDefaultLogo`).
+ * The manifest is validated as-is: `logo` is the developer's choice, and the
+ * client renders its own static default when it is omitted.
  * Enforces manifest validity and capability <-> handler consistency at definition time.
  */
 export function defineJsAddon(def: JsAddonDefinition): JsAddonDefinition {
-  const normalized: JsAddonDefinition = { ...def, manifest: withDefaultLogo(def.manifest) };
+  const normalized: JsAddonDefinition = def;
   assertAddonDefinition(normalized);
 
   // If running in CommonJS environment, also attach handlers to module.exports if present
@@ -261,9 +260,9 @@ export function createHttpAddonHandler(
     const pathname = url.pathname.replace(/\/+$/, '');
 
     // The addon's OWN manifest is part of its HTTP contract: install/discovery
-    // and `dad test` fetch it at `{baseUrl}/manifest.json`. Serve the validated,
-    // logo-injected manifest here so every deployment (Workers, Node, Deno, ...)
-    // exposes it with zero extra code - matching what `dad dev` already served.
+    // and `dad test` fetch it at `{baseUrl}/manifest.json`. Serve the validated
+    // manifest here so every deployment (Workers, Node, Deno, ...) exposes it
+    // with zero extra code - matching what `dad dev` already served.
     if (pathname === '/manifest.json' || pathname === '/manifest') {
       return handlerJsonResponse(addon.manifest);
     }

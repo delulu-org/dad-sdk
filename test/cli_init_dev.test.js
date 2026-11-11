@@ -69,7 +69,6 @@ test('dad init prints the manifest field guide - defaults are never a surprise',
   ]) {
     assert.match(out, new RegExp(`\\b${field}\\b`), `expected the field guide to mention '${field}'`);
   }
-  assert.match(out, /default_addon_logo\.png/);
   assert.match(out, /meta, direct_stream, torrent, subtitle/);
   assert.match(out, /serve it at \{baseUrl\}\/manifest\.json/);
   assert.match(out, /Still TODO in your scaffold: description, publisher/);

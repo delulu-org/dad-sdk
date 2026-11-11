@@ -20,7 +20,7 @@ test('defineJsAddon: defines a valid direct_stream JS addon', () => {
 
   assert.equal(def.manifest.id, 'com.example.stream-addon');
   assert.equal(typeof def.getStreams, 'function');
-  assert.ok(def.manifest.logo, 'default logo injected when omitted');
+  assert.equal(def.manifest.logo, undefined, 'SDK never injects a logo - the client owns the fallback');
 });
 
 test('defineJsAddon: throws when capability declared but handler missing', () => {

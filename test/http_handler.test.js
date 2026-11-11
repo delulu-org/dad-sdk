@@ -43,7 +43,7 @@ test('HTTP Addon Handler routes movie streams, series streams, and CORS', async 
   const servedManifest = await manifestRes.json();
   assert.equal(servedManifest.id, 'com.example.test-addon');
   assert.equal(servedManifest.type, 'http');
-  assert.ok(servedManifest.logo, 'the logo injected by defineHttpAddon is served');
+  assert.equal(servedManifest.logo, undefined, 'SDK serves the manifest as-is - no injected logo');
 
   const mmRes = await handler(new Request('https://addon.example.com/manifest'));
   assert.equal(mmRes.status, 200);

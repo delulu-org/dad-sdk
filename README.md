@@ -363,7 +363,7 @@ No `.json` suffixes (except the handler's own `/manifest.json`), no query
 strings - both are otherwise rejected with a `400`.
 
 The handler also answers `/manifest.json` and `/manifest` with the addon's own
-(built, logo-injected) manifest, so every deployment site - Workers, Deno,
+(validated) manifest, so every deployment site - Workers, Deno,
 Node, Next.js - exposes install endpoint `{baseUrl}/manifest.json` with zero
 extra code, matching what `dad dev` serves locally.
 
@@ -384,11 +384,12 @@ you write a line of code:
 | `apiKey` | no | `{ required, pageUrl }` - the API-key gate. See below. |
 | `description` | no | One-line description. |
 | `publisher` | no | Your name or org. The name `delulu` is **sealed** - reserved for Delulu's own addons. |
-| `logo` | no | HTTPS URL. **Leave it out and the SDK injects the shared default** - `https://delulu-addons.pages.dev/default_addon_logo.png` - at the define layer, so the client always has a logo to render. Set your own only if you have one; nothing is fetched or validated at build time. Override the default host-wide with `DAD_DEFAULT_LOGO_URL`. |
+| `logo` | no | HTTPS URL for your addon icon. **The SDK never injects anything** - it only validates the HTTPS shape when set. Omit it (or use `null`/`""`) and the client renders its own static default. Set your own only if you have one; nothing is fetched at build time. |
 
 This file is the contract: serve it at `{baseUrl}/manifest.json`. The client
-fetches, validates, and caches it at install time. `null`, `""`, and `"   "`
-all mean "no logo of my own" everywhere - validator and injector agree.
+fetches, validates, and caches it at install time. `undefined`, `null`, `""`,
+and `"   "` all mean "no logo of my own" - the SDK validates as-is and the
+client shows its own default.
 
 **Sealed names.** Two identities belong to Delulu's own addons and no one else:
 any id under `org.delulu.`, and the publisher name `delulu`. `validateManifest`,

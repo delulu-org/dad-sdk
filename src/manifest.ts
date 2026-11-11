@@ -33,35 +33,6 @@ import { isValidVersion } from './version.js';
 import { isHttpsUrl, isBareHttpsUrl, validateApiKeyShape, isValidSha256 } from './validation.js';
 
 /**
- * Fallback logo URL injected into any addon manifest that does not ship its
- * own. Guarantees `logo` is ALWAYS present and non-null once a manifest has
- * gone through the SDK (define layer).
- *
- * Override it with the `DAD_DEFAULT_LOGO_URL` environment variable - a fork,
- * self-hosted deployment, or an air-gapped install can point the SDK at its own
- * asset instead of reaching out to delulu's CDN on every request.
- */
-export const DAD_DEFAULT_LOGO_URL: string =
-  (typeof process !== 'undefined' && process.env && process.env.DAD_DEFAULT_LOGO_URL) ||
-  'https://delulu-addons.pages.dev/default_addon_logo.png';
-
-/**
- * Returns the manifest with `logo` guaranteed non-null: uses the given logo if
- * the developer set a real one, otherwise injects the DAD default. A `null` or
- * empty value counts as "not set". The source manifest files stay untouched -
- * injection happens at define time only.
- */
-export function withDefaultLogo<T extends BaseDadManifest>(
-  manifest: T,
-  defaultLogoUrl: string = DAD_DEFAULT_LOGO_URL
-): T {
-  if (manifest.logo === undefined || manifest.logo === null || manifest.logo.trim() === '') {
-    return { ...manifest, logo: defaultLogoUrl };
-  }
-  return manifest;
-}
-
-/**
  * Base properties shared by all DAD addon manifests.
  */
 export interface BaseDadManifest {
@@ -235,13 +206,14 @@ export function validateManifest(raw: unknown): { valid: boolean; errors: string
   if (!m.version || typeof m.version !== 'string' || !isValidVersion(m.version)) {
     errors.push("Invalid or missing 'version' - must be semantic 'major.minor.patch' (e.g. '2.1.0')");
   }
-  // `logo` follows one rule everywhere (see withDefaultLogo): absent, null, or
-  // an empty/whitespace-only string all mean "the developer set none".
+  // `logo` is contract-pure: the SDK only validates the HTTPS shape when set.
+  // A missing logo is the CLIENT's presentation concern - the client renders
+  // its own static default. The SDK never injects or mutates the field.
   const logoUnset =
     m.logo === undefined || m.logo === null || (typeof m.logo === 'string' && m.logo.trim() === '');
   if (!logoUnset && !isHttpsUrl(m.logo)) {
     errors.push(
-      "'logo' must be a non-empty HTTPS URL when set - omit it (or use null/'') to fall back to the DAD default logo"
+      "'logo' must be a non-empty HTTPS URL when set - omit it (or use null/'') and the client will render its own default"
     );
   }
 
