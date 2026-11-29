@@ -348,7 +348,7 @@ export interface DadTorrentStreamItem extends DadStreamItemBase {
 
   /**
    * Optional tracker announce URLs. Keep them as plain announce URLs
-   * (`udp://`, `https://`, `wss://`); the Core decides whether to use them or
+   * (`udp://`, `http://`, `https://`, `wss://`, `ws://`); the Core decides whether to use them or
    * fall back to its own list.
    */
   trackers?: string[] | null;
@@ -369,11 +369,11 @@ function truncateForError(value: string, max = 60): string {
 const INFO_HASH_RE = /^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$/;
 
 /**
- * Tracker announce URLs. `udp`/`tcp` are the BitTorrent norms; `wss`/`ws`/`https`
+ * Tracker announce URLs. `udp`/`tcp`/`http`/`https` are the BitTorrent norms; `wss`/`ws`
  * are the WebTorrent transports. Anything else (`not a url`, a magnet, a
  * `javascript:` URI) is a typo the engine would silently ignore.
  */
-const TRACKER_RE = /^(?:udp|tcp|wss|ws|https):\/\/[^\s]+$/i;
+const TRACKER_RE = /^(?:udp|tcp|wss|ws|https?):\/\/[^\s]+$/i;
 
 /**
  * Fields that only exist for the torrent engine. Declared `never` on both
@@ -520,8 +520,8 @@ export function validateStreamItem(item: unknown): { valid: boolean; errors: str
           }
           if (!TRACKER_RE.test(t.trim())) {
             errors.push(
-              `Tracker '${truncateForError(t)}' is not a usable announce URL - expected udp://, https://, ` +
-                `wss://, or ws://`
+              `Tracker '${truncateForError(t)}' is not a usable announce URL - expected udp://, http://, ` +
+                `https://, wss://, or ws://`
             );
             break;
           }

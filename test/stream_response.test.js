@@ -188,7 +188,12 @@ test('torrent seeders and trackers are shape-checked when present', () => {
 
   const goodTrackers = validateStreamItem({
     ...base,
-    trackers: ['udp://tracker.example.org:1337/announce', 'wss://tracker.example.org/announce', 'https://t.example.org/a'],
+    trackers: [
+      'udp://tracker.example.org:1337/announce',
+      'http://tracker.example.org:80/announce',
+      'wss://tracker.example.org/announce',
+      'https://t.example.org/a',
+    ],
   });
   assert.equal(goodTrackers.valid, true, goodTrackers.errors.join(', '));
 
