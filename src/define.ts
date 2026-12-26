@@ -228,7 +228,7 @@ function errorOrMalformedError(raw: unknown): Response | null {
  * design (no artifact to protect); this server only serves data.
  * HARDENED extensionless, path-segment routes (Strictly GET):
  * - GET /streams/{media_type}/{tmdb_id}[/{season}[/{episode}]]  -> Resolves streams
- * - GET /meta/{media_type}/{tmdb_id}[/{season}]                 -> Resolves meta (per-season trailers & episode ratings)
+ * - GET /meta/{media_type}/{tmdb_id}[/{season}]                 -> Resolves meta (title ratings & per-season episode ratings)
  * - GET /subtitles/{media_type}/{tmdb_id}[/{season}[/{episode}]] -> Resolves subtitles (per-episode)
  * - OPTIONS *                                                   -> CORS preflight
  *

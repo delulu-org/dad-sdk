@@ -15,9 +15,9 @@ DAD supports two primary addon architectures:
 ## Quick Start: Sandboxed JavaScript Addon
 
 ```bash
-# 1. Scaffold a new JS scraper addon
-npx @delulu-addon/dad-sdk init my-scraper --type js --name "My Scraper"
-cd my-scraper
+# 1. Scaffold a new JS addon
+npx @delulu-addon/dad-sdk init my-addon --type js --name "My Addon"
+cd my-addon
 npm install
 
 # 2. Bundle into a single monolithic bundle.js with SHA-256 calculation
@@ -66,7 +66,7 @@ declares in its manifest:
 
 | Capability | Handler | Called when |
 |---|---|---|
-| `meta` | `getMeta(req)` | Client wants IMDb id, overall IMDb rating, season episode ratings, or trailers |
+| `meta` | `getMeta(req)` | Client wants IMDb id, overall IMDb rating, season episode ratings, or RT/Metacritic scores |
 | `direct_stream` | `getStreams(req)` | Client wants playable stream URLs |
 | `torrent` | `getStreams(req)` | Same handler, torrent-shaped items |
 | `subtitle` | `getSubtitles(req)` | Client wants subtitle tracks |
@@ -216,20 +216,16 @@ interface DadMetaResponse {
   imdb_id?: string | null;                              // 'tt0137523'
   overall_imdb_rating?: number | null;                  // 8.8 - MUST be a number between 0.0 and 10.0, not "8.8"
   episode_imdb_ratings?: Record<number, number> | null; // { 1: 8.5, 2: 9.0 } for TV season requests
-  trailers?: string[];                                  // HTTPS URLs, ordered - FIRST is the default
+  tomatometer?: number | null;                          // 88  - title-level RT critics integer 0..100
+  popcornmeter?: number | null;                         // 92  - title-level RT audience integer 0..100
+  metacritic_score?: number | null;                     // 74  - title-level Metacritic integer 0..100
 }
 ```
 
 Every field is optional and nullable - Delulu already has poster,
 backdrop, overview, title, cast, and the title logo from TMDB. Meta addons only
-fill in what TMDB doesn't carry: IMDb ID, overall IMDb rating, season episode ratings, and official trailers.
-
-`trailers` is an ordered array: the first entry is the default the client
-plays. `[]`/absent/`null` all mean "no trailer". Deliver the most adaptive
-single URL you have - quality selection is the client player's job, so never
-ship per-resolution or per-format variants. Older fields (`logo_url`,
-`trailer_url`, `trailer_sources`) from pre-2.0 addons are tolerated and
-ignored.
+fill in what TMDB doesn't carry: IMDb ID, overall IMDb rating, season episode
+ratings, and title-level Tomatometer, Popcornmeter, and Metacritic scores.
 
 ### Health checks (the universal ping/pong contract)
 

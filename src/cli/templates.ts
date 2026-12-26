@@ -159,15 +159,17 @@ export const addon = defineHttpAddon({
 
   // Uncomment + declare 'meta' in manifest.json capabilities to enrich
   // metadata the core app doesn't already have from TMDB (IMDb id,
-  // overall IMDb rating, season episode ratings, official trailers).
-  // First trailer URL is the default; the client's player handles quality.
+  // overall IMDb rating, season episode ratings, Tomatometer, Popcornmeter,
+  // and Metacritic score).
   //
   // async getMeta(req) {
   //   return {
   //     imdb_id: 'tt0903747',
   //     overall_imdb_rating: 9.5,
   //     episode_imdb_ratings: req.s === 1 ? { 1: 9.0, 2: 8.7 } : undefined,
-  //     trailers: ['https://.../trailer.mp4'],
+  //     tomatometer: 96,
+  //     popcornmeter: 97,
+  //     metacritic_score: 87,
   //   };
   // },
 

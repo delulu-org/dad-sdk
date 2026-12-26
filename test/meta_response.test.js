@@ -7,8 +7,14 @@ test('meta: null or undefined result is valid (addon found nothing)', () => {
   assert.equal(validateMetaResponse(undefined).valid, true);
 });
 
-test('meta: accepts valid overall_imdb_rating and trailers', () => {
-  const res = validateMetaResponse({ overall_imdb_rating: 8.8, imdb_id: 'tt0137523', trailers: ['https://x/y.mp4'] });
+test('meta: accepts valid overall_imdb_rating and RT/Metacritic scores', () => {
+  const res = validateMetaResponse({
+    overall_imdb_rating: 8.8,
+    imdb_id: 'tt0137523',
+    tomatometer: 79,
+    popcornmeter: 96,
+    metacritic_score: 67,
+  });
   assert.equal(res.valid, true, res.errors.join(', '));
 });
 
@@ -122,37 +128,37 @@ test('meta: rejects episode_imdb_ratings with invalid rating values', () => {
   assert.ok(underRating.errors.some((e) => e.includes("between 0.0 and 10.0 inclusive")));
 });
 
-test('meta: accepts trailers as an array of HTTPS URLs (first = default)', () => {
-  const res = validateMetaResponse({ trailers: ['https://x/a.mp4', 'https://x/b.m3u8'] });
-  assert.equal(res.valid, true, res.errors.join(', '));
+test('meta: accepts tomatometer, popcornmeter, and metacritic_score boundary values 0 and 100', () => {
+  for (const field of ['tomatometer', 'popcornmeter', 'metacritic_score']) {
+    assert.equal(validateMetaResponse({ [field]: 0 }).valid, true);
+    assert.equal(validateMetaResponse({ [field]: 100 }).valid, true);
+    assert.equal(validateMetaResponse({ [field]: null }).valid, true);
+  }
+  assert.equal(validateMetaResponse({ metacriticScore: 84 }).valid, true);
 });
 
-test('meta: accepts empty or absent trailers as "no trailer"', () => {
-  assert.equal(validateMetaResponse({ trailers: [] }).valid, true);
-  assert.equal(validateMetaResponse({ trailers: null }).valid, true);
-  assert.equal(validateMetaResponse({}).valid, true);
-});
+test('meta: rejects tomatometer, popcornmeter, and metacritic_score out of [0, 100] or non-integer', () => {
+  for (const field of ['tomatometer', 'popcornmeter', 'metacritic_score']) {
+    const under = validateMetaResponse({ [field]: -1 });
+    assert.equal(under.valid, false);
+    assert.ok(under.errors.some((e) => e.includes(`'${field}' must be between 0 and 100 inclusive`)));
 
-test('meta: rejects trailers with a non-HTTPS URL', () => {
-  const res = validateMetaResponse({ trailers: ['http://x/a.mp4'] });
-  assert.equal(res.valid, false);
-  assert.ok(res.errors.some((e) => e.includes("trailers[0] must be an HTTPS URL")));
-});
+    const over = validateMetaResponse({ [field]: 101 });
+    assert.equal(over.valid, false);
+    assert.ok(over.errors.some((e) => e.includes(`'${field}' must be between 0 and 100 inclusive`)));
 
-test('meta: rejects trailers with a non-string item', () => {
-  const res = validateMetaResponse({ trailers: ['https://x/a.mp4', 42] });
-  assert.equal(res.valid, false);
-  assert.ok(res.errors.some((e) => e.includes("trailers[1] must be a string")));
-});
+    const floatVal = validateMetaResponse({ [field]: 85.5 });
+    assert.equal(floatVal.valid, false);
+    assert.ok(floatVal.errors.some((e) => e.includes(`'${field}' must be an integer`)));
 
-test('meta: rejects a non-array trailers value', () => {
-  const res = validateMetaResponse({ trailers: 'https://x/a.mp4' });
-  assert.equal(res.valid, false);
-  assert.ok(res.errors.some((e) => e.includes("'trailers' must be an array")));
+    const strVal = validateMetaResponse({ [field]: '85' });
+    assert.equal(strVal.valid, false);
+    assert.ok(strVal.errors.some((e) => e.includes(`'${field}' must be an integer`)));
+  }
 });
 
 test('meta: tolerates legacy fields from older addons (forward compat)', () => {
-  const res = validateMetaResponse({ logo_url: 'https://x/logo.png', trailer_url: 'https://x/y.mp4' });
+  const res = validateMetaResponse({ logo_url: 'https://x/logo.png' });
   assert.equal(res.valid, true, res.errors.join(', '));
 });
 

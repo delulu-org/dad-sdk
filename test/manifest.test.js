@@ -4,7 +4,7 @@ import { validateManifest } from '../dist/index.js';
 
 test('validates a compliant HTTP DAD Manifest (e.g. Cinemeta)', () => {
   const cinemetaHttpManifest = {
-    id: 'com.stremio.cinemeta',
+    id: 'com.external-addon.cinemeta',
     name: 'Cinemeta',
     version: '1.0.0',
     type: 'http',

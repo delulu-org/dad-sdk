@@ -11,12 +11,12 @@ import { DAD_TEST_FIXTURES } from '../dist/index.js';
 test('dad init --type js scaffolds a valid JS addon and builds with dad bundle', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dad-init-js-test-'));
   try {
-    const targetDir = path.join(tmpDir, 'my-js-scraper');
+    const targetDir = path.join(tmpDir, 'my-js-addon');
 
     // 1. Scaffold JS addon
     await runInit(targetDir, {
-      id: 'com.example.my-scraper',
-      name: 'My Scraper',
+      id: 'com.example.my-addon',
+      name: 'My Addon',
       type: 'js',
     });
 
@@ -25,7 +25,7 @@ test('dad init --type js scaffolds a valid JS addon and builds with dad bundle',
 
     const manifest = JSON.parse(fs.readFileSync(path.join(targetDir, 'manifest.json'), 'utf-8'));
     assert.equal(manifest.type, 'js');
-    assert.equal(manifest.id, 'com.example.my-scraper');
+    assert.equal(manifest.id, 'com.example.my-addon');
     assert.ok(manifest.bundle, 'manifest must have bundle object');
 
     // 2. Bundle the scaffolded addon

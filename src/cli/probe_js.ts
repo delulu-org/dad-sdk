@@ -279,7 +279,7 @@ export async function testJsAddon(
               label,
               url: 'js:getMeta',
               status: 'ok',
-              detail: `Returned valid metadata (overall: ${meta.overall_imdb_rating ?? 'none'}, episodes: ${epCount}, trailers: ${meta.trailers?.length ?? 0})`,
+              detail: `Returned valid metadata (overall: ${meta.overall_imdb_rating ?? 'none'}, episodes: ${epCount}, rt: ${meta.tomatometer ?? 'none'}/${meta.popcornmeter ?? 'none'}, mc: ${meta.metacritic_score ?? 'none'})`,
             });
           }
         }

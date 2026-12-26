@@ -100,7 +100,7 @@ test('path-segment routes are HARDENED: .json suffix and query-string routes are
   });
   const handler = createHttpAddonHandler(addon);
 
-  // Old Stremio-style `.json` suffix - the exact thing we hardened away
+  // Old external-addon-style `.json` suffix - the exact thing we hardened away
   const jsonRoute = await handler(new Request('https://addon.example.com/meta/movie/10378.json'));
   assert.equal(jsonRoute.status, 400);
 
@@ -125,7 +125,7 @@ test('path-segment routes are HARDENED: .json suffix and query-string routes are
   assert.equal(badEpisode.status, 400);
 });
 
-test('meta and subtitle routes accept season/episode - per-season trailers, per-episode subtitles', async () => {
+test('meta and subtitle routes accept season/episode - per-season meta, per-episode subtitles', async () => {
   let lastMetaReq = null;
   let lastSubtitleReq = null;
 
@@ -149,7 +149,7 @@ test('meta and subtitle routes accept season/episode - per-season trailers, per-
   });
   const handler = createHttpAddonHandler(addon);
 
-  // Per-season trailer lookup: /meta/tv/{tmdb_id}/{season}
+  // Per-season meta lookup: /meta/tv/{tmdb_id}/{season}
   const seasonMeta = await handler(new Request('https://addon.example.com/meta/tv/10378/3'));
   assert.equal(seasonMeta.status, 200);
   assert.deepEqual(lastMetaReq, { tmdb_id: 10378, media_type: 'tv', s: 3, e: undefined, auth: undefined });
@@ -554,14 +554,14 @@ test('http handler: a well-formed error object still passes through untouched', 
       capabilities: ['meta'],
     },
     async getMeta() {
-      return { error: 'content_unavailable', error_message: 'no trailers for this title' };
+      return { error: 'content_unavailable', error_message: 'no metadata for this title' };
     },
   });
   const handler = createHttpAddonHandler(addon);
   const res = await handler(new Request('https://addon.example.com/meta/movie/550'));
   assert.equal(res.status, 404);
   const data = await res.json();
-  assert.deepEqual(data, { error: 'content_unavailable', error_message: 'no trailers for this title' });
+  assert.deepEqual(data, { error: 'content_unavailable', error_message: 'no metadata for this title' });
 });
 
 test('http handler: serves ungated health check at /health, /healthCheck, and /ping', async () => {

@@ -1,6 +1,6 @@
 {
   "name": "@delulu-addon/dad-sdk",
-  "version": "5.0.1",
+  "version": "6.0.0",
   "description": "Delulu Addon Development (DAD) SDK - build, test, and ship HTTP and sandboxed JavaScript addons for Delulu",
   "type": "module",
   "main": "./dist/index.js",
@@ -28,7 +28,7 @@
     "dad-sdk",
     "streaming",
     "addons",
-    "stremio-alternative",
+    "media-addons",
     "cli"
   ],
   "author": "Delulu Core Team",

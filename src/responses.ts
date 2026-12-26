@@ -33,7 +33,8 @@ export interface DadRequest {
  * Core app already gets poster, backdrop, overview, title, cast, and the title
  * logo straight from TMDB. Meta addons are called strictly to enrich the
  * signals TMDB does not carry: IMDb ID mapping, overall IMDb rating,
- * per-season episode ratings, and official trailer URL(s).
+ * per-season episode ratings, and third-party title-level scores
+ * (Tomatometer, Popcornmeter, Metacritic).
  *
  * Every field is optional; `null` and absent both mean "unknown / not found".
  */
@@ -58,12 +59,33 @@ export interface DadMetaResponse {
   episode_imdb_ratings?: Record<number, number> | null;
 
   /**
-   * Official trailer URLs, ordered by preference - the FIRST entry is the
-   * default. HTTPS only. `[]` / absent / `null` = no trailer. Deliver the most
-   * adaptive single URL you have (the client's player handles quality
-   * selection); do NOT supply per-quality or per-format variants.
+   * Title-level Rotten Tomatoes Tomatometer (critics) score as an INTEGER
+   * between 0 and 100 inclusive (e.g. 88). `null` or absent when unknown.
    */
-  trailers?: string[];
+  tomatometer?: number | null;
+
+  /**
+   * Title-level Rotten Tomatoes Popcornmeter (audience) score as an INTEGER
+   * between 0 and 100 inclusive (e.g. 92). `null` or absent when unknown.
+   */
+  popcornmeter?: number | null;
+
+  /**
+   * Title-level Metacritic score as an INTEGER between 0 and 100 inclusive
+   * (e.g. 74). `null` or absent when unknown.
+   */
+  metacritic_score?: number | null;
+}
+
+function validateIntPercentRating(field: string, val: unknown, errors: string[]): void {
+  if (val === undefined || val === null) return;
+  if (typeof val !== 'number' || !Number.isFinite(val) || !Number.isInteger(val)) {
+    errors.push(
+      `'${field}' must be an integer - normalize string/float ratings (e.g. parseInt) before returning`
+    );
+  } else if (val < 0 || val > 100) {
+    errors.push(`'${field}' must be between 0 and 100 inclusive (received ${val})`);
+  }
 }
 
 /**
@@ -133,20 +155,10 @@ export function validateMetaResponse(raw: unknown): { valid: boolean; errors: st
     }
   }
 
-  if (m.trailers !== undefined && m.trailers !== null) {
-    if (!Array.isArray(m.trailers)) {
-      errors.push(`'trailers' must be an array of HTTPS URL strings`);
-    } else {
-      for (let i = 0; i < m.trailers.length; i++) {
-        const t = m.trailers[i];
-        if (typeof t !== 'string') {
-          errors.push(`trailers[${i}] must be a string`);
-        } else if (!isHttpsUrl(t)) {
-          errors.push(`trailers[${i}] must be an HTTPS URL`);
-        }
-      }
-    }
-  }
+  validateIntPercentRating('tomatometer', m.tomatometer, errors);
+  validateIntPercentRating('popcornmeter', m.popcornmeter, errors);
+  const metacritic_score = m.metacritic_score !== undefined ? m.metacritic_score : m.metacriticScore;
+  validateIntPercentRating('metacritic_score', metacritic_score, errors);
 
   return { valid: errors.length === 0, errors };
 }
