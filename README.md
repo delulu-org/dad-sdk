@@ -216,8 +216,14 @@ interface DadMetaResponse {
   imdb_id?: string | null;                              // 'tt0137523'
   overall_imdb_rating?: number | null;                  // 8.8 - MUST be a number between 0.0 and 10.0, not "8.8"
   episode_imdb_ratings?: Record<number, number> | null; // { 1: 8.5, 2: 9.0 } for TV season requests
-  tomatometer?: number | null;                          // 88  - title-level RT critics integer 0..100
-  popcornmeter?: number | null;                         // 92  - title-level RT audience integer 0..100
+  tomatometer?: {                                       // title-level RT critics: score 0..100 + state
+    score: number;
+    state: 'rotten' | 'fresh' | 'certified_fresh';
+  } | null;
+  popcornmeter?: {                                      // title-level RT audience: score 0..100 + state
+    score: number;
+    state: 'tipped' | 'full' | 'verified_hot';
+  } | null;
   metacritic_score?: number | null;                     // 74  - title-level Metacritic integer 0..100
 }
 ```

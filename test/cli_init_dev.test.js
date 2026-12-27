@@ -162,8 +162,9 @@ const nodeModulesDir = path.join(target, 'node_modules');
   const typesDir = path.join(nodeModulesDir, '@types');
   fs.mkdirSync(scopeDir, { recursive: true });
   fs.mkdirSync(typesDir, { recursive: true });
-  fs.symlinkSync(ROOT, path.join(scopeDir, 'dad-sdk'), 'dir');
-  fs.symlinkSync(path.join(ROOT, 'node_modules', '@types', 'node'), path.join(typesDir, 'node'), 'dir');
+  const symlinkType = process.platform === 'win32' ? 'junction' : 'dir';
+  fs.symlinkSync(ROOT, path.join(scopeDir, 'dad-sdk'), symlinkType);
+  fs.symlinkSync(path.join(ROOT, 'node_modules', '@types', 'node'), path.join(typesDir, 'node'), symlinkType);
   const tscScript = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
   execFileSync('node', [tscScript], { cwd: target, encoding: 'utf-8' });
 

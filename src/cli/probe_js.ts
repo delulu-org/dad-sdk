@@ -274,12 +274,14 @@ export async function testJsAddon(
           } else {
             producedData = true;
             const epCount = meta.episode_imdb_ratings ? Object.keys(meta.episode_imdb_ratings).length : 0;
+            const tm = meta.tomatometer ? `${meta.tomatometer.score}% (${meta.tomatometer.state})` : 'none';
+            const pm = meta.popcornmeter ? `${meta.popcornmeter.score}% (${meta.popcornmeter.state})` : 'none';
             results.push({
               route: 'meta',
               label,
               url: 'js:getMeta',
               status: 'ok',
-              detail: `Returned valid metadata (overall: ${meta.overall_imdb_rating ?? 'none'}, episodes: ${epCount}, rt: ${meta.tomatometer ?? 'none'}/${meta.popcornmeter ?? 'none'}, mc: ${meta.metacritic_score ?? 'none'})`,
+              detail: `Returned valid metadata (overall: ${meta.overall_imdb_rating ?? 'none'}, episodes: ${epCount}, rt: ${tm} / ${pm}, mc: ${meta.metacritic_score ?? 'none'})`,
             });
           }
         }

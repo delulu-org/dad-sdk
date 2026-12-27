@@ -167,8 +167,8 @@ export const addon = defineHttpAddon({
   //     imdb_id: 'tt0903747',
   //     overall_imdb_rating: 9.5,
   //     episode_imdb_ratings: req.s === 1 ? { 1: 9.0, 2: 8.7 } : undefined,
-  //     tomatometer: 96,
-  //     popcornmeter: 97,
+  //     tomatometer: { score: 96, state: 'certified_fresh' },
+  //     popcornmeter: { score: 97, state: 'verified_hot' },
   //     metacritic_score: 87,
   //   };
   // },

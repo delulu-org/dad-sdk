@@ -11,8 +11,8 @@ test('meta: accepts valid overall_imdb_rating and RT/Metacritic scores', () => {
   const res = validateMetaResponse({
     overall_imdb_rating: 8.8,
     imdb_id: 'tt0137523',
-    tomatometer: 79,
-    popcornmeter: 96,
+    tomatometer: { score: 79, state: 'certified_fresh' },
+    popcornmeter: { score: 96, state: 'verified_hot' },
     metacritic_score: 67,
   });
   assert.equal(res.valid, true, res.errors.join(', '));
@@ -128,33 +128,57 @@ test('meta: rejects episode_imdb_ratings with invalid rating values', () => {
   assert.ok(underRating.errors.some((e) => e.includes("between 0.0 and 10.0 inclusive")));
 });
 
-test('meta: accepts tomatometer, popcornmeter, and metacritic_score boundary values 0 and 100', () => {
-  for (const field of ['tomatometer', 'popcornmeter', 'metacritic_score']) {
-    assert.equal(validateMetaResponse({ [field]: 0 }).valid, true);
-    assert.equal(validateMetaResponse({ [field]: 100 }).valid, true);
-    assert.equal(validateMetaResponse({ [field]: null }).valid, true);
+test('meta: accepts tomatometer and popcornmeter valid states, boundaries 0/100, and metacritic_score', () => {
+  for (const state of ['rotten', 'fresh', 'certified_fresh']) {
+    assert.equal(validateMetaResponse({ tomatometer: { score: 0, state } }).valid, true);
+    assert.equal(validateMetaResponse({ tomatometer: { score: 100, state } }).valid, true);
   }
+  for (const state of ['tipped', 'full', 'verified_hot']) {
+    assert.equal(validateMetaResponse({ popcornmeter: { score: 0, state } }).valid, true);
+    assert.equal(validateMetaResponse({ popcornmeter: { score: 100, state } }).valid, true);
+  }
+  assert.equal(validateMetaResponse({ tomatometer: null, popcornmeter: null }).valid, true);
+  assert.equal(validateMetaResponse({ metacritic_score: 0 }).valid, true);
+  assert.equal(validateMetaResponse({ metacritic_score: 100 }).valid, true);
+  assert.equal(validateMetaResponse({ metacritic_score: null }).valid, true);
   assert.equal(validateMetaResponse({ metacriticScore: 84 }).valid, true);
 });
 
-test('meta: rejects tomatometer, popcornmeter, and metacritic_score out of [0, 100] or non-integer', () => {
-  for (const field of ['tomatometer', 'popcornmeter', 'metacritic_score']) {
-    const under = validateMetaResponse({ [field]: -1 });
-    assert.equal(under.valid, false);
-    assert.ok(under.errors.some((e) => e.includes(`'${field}' must be between 0 and 100 inclusive`)));
+test('meta: rejects invalid tomatometer and popcornmeter shapes, scores, and states', () => {
+  // Bare numbers or arrays must be rejected
+  assert.equal(validateMetaResponse({ tomatometer: 79 }).valid, false);
+  assert.equal(validateMetaResponse({ popcornmeter: 96 }).valid, false);
+  assert.equal(validateMetaResponse({ tomatometer: [79, 'fresh'] }).valid, false);
 
-    const over = validateMetaResponse({ [field]: 101 });
-    assert.equal(over.valid, false);
-    assert.ok(over.errors.some((e) => e.includes(`'${field}' must be between 0 and 100 inclusive`)));
+  // Missing score or missing/invalid state
+  assert.equal(validateMetaResponse({ tomatometer: { state: 'fresh' } }).valid, false);
+  assert.equal(validateMetaResponse({ tomatometer: { score: 79 } }).valid, false);
+  assert.equal(validateMetaResponse({ tomatometer: { score: 79, state: 'hot' } }).valid, false);
+  assert.equal(validateMetaResponse({ popcornmeter: { score: 96, state: 'fresh' } }).valid, false);
 
-    const floatVal = validateMetaResponse({ [field]: 85.5 });
-    assert.equal(floatVal.valid, false);
-    assert.ok(floatVal.errors.some((e) => e.includes(`'${field}' must be an integer`)));
-
-    const strVal = validateMetaResponse({ [field]: '85' });
-    assert.equal(strVal.valid, false);
-    assert.ok(strVal.errors.some((e) => e.includes(`'${field}' must be an integer`)));
+  // Out of range / float / string score
+  for (const badScore of [-1, 101, 85.5, '85']) {
+    assert.equal(validateMetaResponse({ tomatometer: { score: badScore, state: 'fresh' } }).valid, false);
+    assert.equal(validateMetaResponse({ popcornmeter: { score: badScore, state: 'full' } }).valid, false);
   }
+});
+
+test('meta: rejects metacritic_score out of [0, 100] or non-integer', () => {
+  const under = validateMetaResponse({ metacritic_score: -1 });
+  assert.equal(under.valid, false);
+  assert.ok(under.errors.some((e) => e.includes("'metacritic_score' must be between 0 and 100 inclusive")));
+
+  const over = validateMetaResponse({ metacritic_score: 101 });
+  assert.equal(over.valid, false);
+  assert.ok(over.errors.some((e) => e.includes("'metacritic_score' must be between 0 and 100 inclusive")));
+
+  const floatVal = validateMetaResponse({ metacritic_score: 85.5 });
+  assert.equal(floatVal.valid, false);
+  assert.ok(floatVal.errors.some((e) => e.includes("'metacritic_score' must be an integer")));
+
+  const strVal = validateMetaResponse({ metacritic_score: '85' });
+  assert.equal(strVal.valid, false);
+  assert.ok(strVal.errors.some((e) => e.includes("'metacritic_score' must be an integer")));
 });
 
 test('meta: tolerates legacy fields from older addons (forward compat)', () => {

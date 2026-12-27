@@ -38,6 +38,26 @@ export interface DadRequest {
  *
  * Every field is optional; `null` and absent both mean "unknown / not found".
  */
+export type TomatometerState = 'rotten' | 'fresh' | 'certified_fresh';
+export type PopcornmeterState = 'tipped' | 'full' | 'verified_hot';
+
+export const TOMATOMETER_STATES: readonly TomatometerState[] = ['rotten', 'fresh', 'certified_fresh'];
+export const POPCORNMETER_STATES: readonly PopcornmeterState[] = ['tipped', 'full', 'verified_hot'];
+
+export interface DadTomatometerRating {
+  /** Rotten Tomatoes Tomatometer (critics) score as an integer 0..100. */
+  score: number;
+  /** Editorial badge state (not deterministically derivable from score alone). */
+  state: TomatometerState;
+}
+
+export interface DadPopcornmeterRating {
+  /** Rotten Tomatoes Popcornmeter (audience) score as an integer 0..100. */
+  score: number;
+  /** Audience badge state (not deterministically derivable from score alone). */
+  state: PopcornmeterState;
+}
+
 export interface DadMetaResponse {
   /** Canonical IMDb ID (e.g. "tt0137523") */
   imdb_id?: string | null;
@@ -59,16 +79,16 @@ export interface DadMetaResponse {
   episode_imdb_ratings?: Record<number, number> | null;
 
   /**
-   * Title-level Rotten Tomatoes Tomatometer (critics) score as an INTEGER
-   * between 0 and 100 inclusive (e.g. 88). `null` or absent when unknown.
+   * Title-level Rotten Tomatoes Tomatometer (critics) rating with required state.
+   * `null` or absent when unknown.
    */
-  tomatometer?: number | null;
+  tomatometer?: DadTomatometerRating | null;
 
   /**
-   * Title-level Rotten Tomatoes Popcornmeter (audience) score as an INTEGER
-   * between 0 and 100 inclusive (e.g. 92). `null` or absent when unknown.
+   * Title-level Rotten Tomatoes Popcornmeter (audience) rating with required state.
+   * `null` or absent when unknown.
    */
-  popcornmeter?: number | null;
+  popcornmeter?: DadPopcornmeterRating | null;
 
   /**
    * Title-level Metacritic score as an INTEGER between 0 and 100 inclusive
@@ -85,6 +105,32 @@ function validateIntPercentRating(field: string, val: unknown, errors: string[])
     );
   } else if (val < 0 || val > 100) {
     errors.push(`'${field}' must be between 0 and 100 inclusive (received ${val})`);
+  }
+}
+
+function validateRtRating(
+  field: string,
+  val: unknown,
+  allowedStates: readonly string[],
+  errors: string[]
+): void {
+  if (val === undefined || val === null) return;
+  if (typeof val !== 'object' || Array.isArray(val)) {
+    errors.push(
+      `'${field}' must be an object { score, state } (e.g. { score: 88, state: '${allowedStates[1]}' }) or null`
+    );
+    return;
+  }
+  const obj = val as Record<string, unknown>;
+  if (obj.score === undefined || obj.score === null) {
+    errors.push(`'${field}.score' is required and must be an integer between 0 and 100 inclusive`);
+  } else {
+    validateIntPercentRating(`${field}.score`, obj.score, errors);
+  }
+  if (typeof obj.state !== 'string' || !allowedStates.includes(obj.state)) {
+    errors.push(
+      `'${field}.state' must be one of: ${allowedStates.join(', ')}`
+    );
   }
 }
 
@@ -155,8 +201,8 @@ export function validateMetaResponse(raw: unknown): { valid: boolean; errors: st
     }
   }
 
-  validateIntPercentRating('tomatometer', m.tomatometer, errors);
-  validateIntPercentRating('popcornmeter', m.popcornmeter, errors);
+  validateRtRating('tomatometer', m.tomatometer, TOMATOMETER_STATES, errors);
+  validateRtRating('popcornmeter', m.popcornmeter, POPCORNMETER_STATES, errors);
   const metacritic_score = m.metacritic_score !== undefined ? m.metacritic_score : m.metacriticScore;
   validateIntPercentRating('metacritic_score', metacritic_score, errors);
 
