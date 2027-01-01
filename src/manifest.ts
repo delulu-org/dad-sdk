@@ -234,6 +234,9 @@ export function validateManifest(raw: unknown): { valid: boolean; errors: string
   }
 
   if (m.type === 'http') {
+    if (m.baseUrl !== undefined && m.base_url !== undefined) {
+      errors.push("Specify either 'baseUrl' or 'base_url', not both");
+    }
     const baseUrl = m.baseUrl !== undefined ? m.baseUrl : m.base_url;
     if (!baseUrl || typeof baseUrl !== 'string') {
       errors.push("HTTP addon requires 'baseUrl' string URL");
@@ -242,6 +245,9 @@ export function validateManifest(raw: unknown): { valid: boolean; errors: string
         "HTTP addon 'baseUrl' must be a bare HTTPS origin URL - no path, no query string, no fragment (e.g. 'https://addon.example.com'). " +
           "The addon's routes live directly under it: {baseUrl}/streams/... and its manifest at {baseUrl}/manifest.json."
       );
+    }
+    if (m.apiKey !== undefined && m.api_key !== undefined) {
+      errors.push("Specify either 'apiKey' or 'api_key', not both");
     }
     const apiKey = m.apiKey !== undefined ? m.apiKey : m.api_key;
     if (apiKey !== undefined) {
@@ -266,6 +272,9 @@ export function validateManifest(raw: unknown): { valid: boolean; errors: string
       if (!m.bundle.sha256 || typeof m.bundle.sha256 !== 'string' || !isValidSha256(m.bundle.sha256)) {
         errors.push("JS addon 'bundle.sha256' must be exactly 64 lowercase hexadecimal characters");
       }
+    }
+    if (m.apiKey !== undefined && m.api_key !== undefined) {
+      errors.push("Specify either 'apiKey' or 'api_key', not both");
     }
     const apiKey = m.apiKey !== undefined ? m.apiKey : m.api_key;
     if (apiKey !== undefined) {

@@ -70,24 +70,33 @@ async function devHttpAddon(addon: HttpAddonDefinition, port: number) {
       return;
     }
 
-    const url = `http://localhost:${port}${nodeReq.url}`;
-    const headers: Record<string, string> = {};
-    for (const [k, v] of Object.entries(nodeReq.headers)) {
-      if (typeof v === 'string') headers[k] = v;
+    try {
+      const url = new URL(nodeReq.url ?? '/', `http://127.0.0.1:${port}`).toString();
+      const headers = new Headers();
+      for (const [k, v] of Object.entries(nodeReq.headers)) {
+        if (typeof v === 'string') headers.append(k, v);
+        else if (Array.isArray(v)) {
+          for (const item of v) headers.append(k, item);
+        }
+      }
+      const request = new Request(url, { method: nodeReq.method, headers });
+      const start = Date.now();
+      const response = await handler(request);
+      const ms = Date.now() - start;
+      const status = response.status;
+      const statusLabel = status >= 400 ? `\x1b[31m${status}\x1b[0m` : `\x1b[32m${status}\x1b[0m`;
+      console.log(`${nodeReq.method} ${nodeReq.url}  ${statusLabel}  ${ms}ms`);
+      nodeRes.statusCode = status;
+      response.headers.forEach((value, key) => nodeRes.setHeader(key, value));
+      nodeRes.end(Buffer.from(await response.arrayBuffer()));
+    } catch {
+      nodeRes.statusCode = 400;
+      nodeRes.setHeader('Content-Type', 'application/json');
+      nodeRes.end(JSON.stringify({ error: 'bad_request', error_message: 'Malformed HTTP request.' }));
     }
-    const request = new Request(url, { method: nodeReq.method, headers });
-    const start = Date.now();
-    const response = await handler(request);
-    const ms = Date.now() - start;
-    const status = response.status;
-    const statusLabel = status >= 400 ? `\x1b[31m${status}\x1b[0m` : `\x1b[32m${status}\x1b[0m`;
-    console.log(`${nodeReq.method} ${nodeReq.url}  ${statusLabel}  ${ms}ms`);
-    nodeRes.statusCode = status;
-    response.headers.forEach((value, key) => nodeRes.setHeader(key, value));
-    nodeRes.end(Buffer.from(await response.arrayBuffer()));
   });
 
-  await new Promise<void>((resolve) => server.listen(port, resolve));
+  await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
 
   printBanner(`DAD dev server - ${addon.manifest.name} (${addon.manifest.id})`);
   console.log(` Listening on http://localhost:${port}`);

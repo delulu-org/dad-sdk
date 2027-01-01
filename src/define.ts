@@ -154,10 +154,15 @@ export function defineAddon(def: AnyAddonDefinition): AnyAddonDefinition {
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
+  'X-Content-Type-Options': 'nosniff',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
+
+function truncateSegment(value: string, max = 60): string {
+  return value.length > max ? `${value.slice(0, max)}...` : value;
+}
 
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -245,7 +250,12 @@ export function createHttpAddonHandler(
   options: HttpAddonHandlerOptions = {}
 ): (request: Request) => Promise<Response> {
   return async function handleRequest(request: Request): Promise<Response> {
-    const url = new URL(request.url);
+    let url: URL;
+    try {
+      url = new URL(request.url);
+    } catch {
+      return errorResponse('bad_request', 'Malformed request URL.');
+    }
 
     // 1. CORS Preflight
     if (request.method === 'OPTIONS') {
@@ -281,23 +291,31 @@ export function createHttpAddonHandler(
     const segments = pathname.split('/').filter(Boolean);
     const route = segments[0] as string | undefined;
 
+    // Reject query strings on DAD routes (matches contract in README.md).
+    if (url.search !== '') {
+      return errorResponse(
+        'bad_request',
+        'DAD routes do not accept query strings - use extensionless path segments instead.'
+      );
+    }
+
     // DAD data routes are extensionless - any file extension is a 400. The
     // one exception is the addon's own `/manifest.json`, served above.
     if (pathname.includes('.')) {
       return errorResponse(
         'bad_request',
         `DAD routes are extensionless by design - no '.json' or any file extension. ` +
-          `Request '/${route ?? 'streams'}/{media_type}/{tmdb_id}' instead.`
+          `Request '/${truncateSegment(route ?? 'streams')}/{media_type}/{tmdb_id}' instead.`
       );
     }
 
     if (route !== 'meta' && route !== 'streams' && route !== 'subtitles') {
-      return errorResponse('not_found', `Not found: ${pathname}`);
+      return errorResponse('not_found', `Not found: ${truncateSegment(pathname)}`);
     }
     if (segments.length < 3) {
       return errorResponse(
         'bad_request',
-        `Malformed DAD request '${pathname}' - expected ` +
+        `Malformed DAD request '${truncateSegment(pathname)}' - expected ` +
           `'/${route}/{media_type}/{tmdb_id}[/{season}[/{episode}]]'`
       );
     }
@@ -311,13 +329,13 @@ export function createHttpAddonHandler(
 
       const mediaTypeSegment = segments[1];
       if (mediaTypeSegment !== 'movie' && mediaTypeSegment !== 'tv') {
-        return fail(`Invalid 'media_type' - must be 'movie' or 'tv' (got '${mediaTypeSegment}')`);
+        return fail(`Invalid 'media_type' - must be 'movie' or 'tv' (got '${truncateSegment(mediaTypeSegment)}')`);
       }
 
       const idSegment = segments[2];
       const numericId = Number(idSegment);
       if (!/^[1-9]\d*$/.test(idSegment) || !Number.isSafeInteger(numericId)) {
-        return fail(`Invalid 'tmdb_id' - must be a positive integer (e.g. '/${route}/movie/550'), got '${idSegment}'`);
+        return fail(`Invalid 'tmdb_id' - must be a positive integer (e.g. '/${route}/movie/550'), got '${truncateSegment(idSegment)}'`);
       }
 
       // Movies have no seasons or episodes - reject extra segments outright
@@ -350,12 +368,18 @@ export function createHttpAddonHandler(
           return fail("Invalid 's' (season) - must be an integer");
         }
         s = parseInt(segments[3], 10);
+        if (!Number.isSafeInteger(s)) {
+          return fail("Invalid 's' (season) - out of safe integer range");
+        }
       }
       if (segments.length === 5) {
         if (!/^\d+$/.test(segments[4])) {
           return fail("Invalid 'e' (episode) - must be an integer");
         }
         e = parseInt(segments[4], 10);
+        if (!Number.isSafeInteger(e)) {
+          return fail("Invalid 'e' (episode) - out of safe integer range");
+        }
       }
 
       const authHeader = request.headers.get('authorization');

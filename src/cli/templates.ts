@@ -26,7 +26,7 @@ export interface TemplateFile {
 
 function pkgJson(addonName: string): string {
   return `{
-  "name": "${addonName}",
+  "name": ${JSON.stringify(addonName)},
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -84,17 +84,20 @@ export function httpAddonTemplate(id: string, name: string): TemplateFile[] {
     { path: '.gitignore', content: gitignore },
     {
       path: 'manifest.json',
-      content: `{
-  "id": "${id}",
-  "name": "${name}",
-  "version": "1.0.0",
-  "type": "http",
-  "description": "TODO: one-line description of what this addon provides",
-  "publisher": "TODO: your name or org",
-  "baseUrl": "https://your-addon-domain.example.com",
-  "capabilities": ["direct_stream"]
-}
-`,
+      content: JSON.stringify(
+        {
+          id,
+          name,
+          version: '1.0.0',
+          type: 'http',
+          description: 'TODO: one-line description of what this addon provides',
+          publisher: 'TODO: your name or org',
+          baseUrl: 'https://your-addon-domain.example.com',
+          capabilities: ['direct_stream'],
+        },
+        null,
+        2
+      ) + '\n',
     },
     {
       path: 'src/index.ts',
@@ -197,15 +200,25 @@ import { handler } from './index.js';
 const port = Number(process.env.PORT) || 8787;
 
 createServer(async (nodeReq, nodeRes) => {
-  const url = \`http://\${nodeReq.headers.host ?? 'localhost'}\${nodeReq.url}\`;
-  const request = new Request(url, {
-    method: nodeReq.method,
-    headers: nodeReq.headers as Record<string, string>,
-  });
-  const response = await handler(request);
-  nodeRes.statusCode = response.status;
-  response.headers.forEach((value, key) => nodeRes.setHeader(key, value));
-  nodeRes.end(await response.text());
+  try {
+    const url = new URL(nodeReq.url ?? '/', 'http://localhost').toString();
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(nodeReq.headers)) {
+      if (typeof v === 'string') headers.append(k, v);
+      else if (Array.isArray(v)) {
+        for (const item of v) headers.append(k, item);
+      }
+    }
+    const request = new Request(url, { method: nodeReq.method, headers });
+    const response = await handler(request);
+    nodeRes.statusCode = response.status;
+    response.headers.forEach((value, key) => nodeRes.setHeader(key, value));
+    nodeRes.end(await response.text());
+  } catch {
+    nodeRes.statusCode = 400;
+    nodeRes.setHeader('Content-Type', 'application/json');
+    nodeRes.end(JSON.stringify({ error: 'bad_request', error_message: 'Malformed HTTP request.' }));
+  }
 }).listen(port, () => {
   console.log(\`Addon server listening on http://localhost:\${port}\`);
 });
@@ -280,20 +293,23 @@ export function jsAddonTemplate(id: string, name: string): TemplateFile[] {
     { path: '.gitignore', content: gitignore },
     {
       path: 'manifest.json',
-      content: `{
-  "id": "${id}",
-  "name": "${name}",
-  "version": "1.0.0",
-  "type": "js",
-  "description": "TODO: one-line description of what this addon provides",
-  "publisher": "TODO: your name or org",
-  "bundle": {
-    "url": "https://your-addon-cdn.example.com/bundle.js",
-    "sha256": ""
-  },
-  "capabilities": ["direct_stream"]
-}
-`,
+      content: JSON.stringify(
+        {
+          id,
+          name,
+          version: '1.0.0',
+          type: 'js',
+          description: 'TODO: one-line description of what this addon provides',
+          publisher: 'TODO: your name or org',
+          bundle: {
+            url: 'https://your-addon-cdn.example.com/bundle.js',
+            sha256: '',
+          },
+          capabilities: ['direct_stream'],
+        },
+        null,
+        2
+      ) + '\n',
     },
     {
       path: 'src/index.ts',
@@ -301,8 +317,8 @@ export function jsAddonTemplate(id: string, name: string): TemplateFile[] {
 
 export default defineJsAddon({
   manifest: {
-    id: '${id}',
-    name: '${name}',
+    id: ${JSON.stringify(id)},
+    name: ${JSON.stringify(name)},
     version: '1.0.0',
     type: 'js',
     description: 'TODO: one-line description of what this addon provides',
@@ -319,7 +335,7 @@ export default defineJsAddon({
    * Runs in Delulu Core's isolated QuickJS sandbox.
    */
   getStreams: async (req) => {
-    console.log(\`[${name}] Scraping streams for TMDB \${req.tmdb_id} (\${req.media_type})\`);
+    console.log(${JSON.stringify(`[${name}] Scraping streams for TMDB `)} + req.tmdb_id + ' (' + req.media_type + ')');
 
     // In QuickJS, Web standard fetch() and native Servo-backed cheerio ($)
     // are available globally with bare-metal speed:

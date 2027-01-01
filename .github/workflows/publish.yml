@@ -11,16 +11,20 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
-  publish:
+  test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
-      id-token: write
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       # Node 24 bundles npm >= 11.5.1 required for OIDC Trusted Publishing.
       - uses: actions/setup-node@v5
@@ -31,8 +35,28 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+  publish:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - run: npm ci
+      - run: npm run build
+
       - name: Publish if version is not yet on npm
-        if: github.event_name != 'pull_request'
         run: |
           VERSION=$(node -p "require('./package.json').version")
           NAME=$(node -p "require('./package.json').name")

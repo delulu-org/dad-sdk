@@ -20,7 +20,8 @@
 export function isHttpsUrl(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   try {
-    return new URL(value).protocol === 'https:';
+    const u = new URL(value);
+    return u.protocol === 'https:' && u.username === '' && u.password === '';
   } catch {
     return false;
   }

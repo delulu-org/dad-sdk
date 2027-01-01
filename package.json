@@ -1,6 +1,6 @@
 {
   "name": "@delulu-addon/dad-sdk",
-  "version": "7.0.0",
+  "version": "8.0.0",
   "description": "Delulu Addon Development (DAD) SDK - build, test, and ship HTTP and sandboxed JavaScript addons for Delulu",
   "type": "module",
   "main": "./dist/index.js",
@@ -53,7 +53,7 @@
     }
   },
   "dependencies": {
-    "@types/crypto-js": "^4.2.2"
+    "quickjs-emscripten": "^0.32.0"
   },
   "devDependencies": {
     "@types/crypto-js": "^4.2.2",

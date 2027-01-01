@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -61,15 +62,6 @@ test('dad init --type js scaffolds a valid JS addon and builds with dad bundle',
 });
 
 test('testJsAddon provides .details(), next(), prev() and CryptoJS in sandbox environment', async () => {
-  const manifest = {
-    id: 'com.example.sandbox-test',
-    name: 'Sandbox Test',
-    version: '1.0.0',
-    type: 'js',
-    bundle: { url: 'https://example.com/bundle.js', sha256: '0'.repeat(64) },
-    capabilities: ['direct_stream'],
-  };
-
   const bundleCode = `
     exports.getStreams = async function(req) {
       const html = '<div class="items"><p class="p1">Item 1</p><p class="p2">Item 2</p></div>';
@@ -119,6 +111,16 @@ test('testJsAddon provides .details(), next(), prev() and CryptoJS in sandbox en
       ];
     };
   `;
+
+  const sha256 = crypto.createHash('sha256').update(bundleCode, 'utf-8').digest('hex');
+  const manifest = {
+    id: 'com.example.sandbox-test',
+    name: 'Sandbox Test',
+    version: '1.0.0',
+    type: 'js',
+    bundle: { url: 'https://example.com/bundle.js', sha256 },
+    capabilities: ['direct_stream'],
+  };
 
   const outcome = await testJsAddon(manifest, bundleCode, [DAD_TEST_FIXTURES[0]]);
   assert.equal(outcome.producedData, true, 'Addon with details() and CryptoJS must return stream data');

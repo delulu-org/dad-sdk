@@ -36,7 +36,7 @@ async function runValidate(targetDir: string = process.cwd()) {
 
 /** Parses `--flag value` / `--flag=value` pairs out of an argv-like array (positional args already stripped). */
 function parseFlags(args: string[]): Record<string, string> {
-  const flags: Record<string, string> = {};
+  const flags: Record<string, string> = Object.create(null);
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (!arg.startsWith('--')) continue;
@@ -98,7 +98,9 @@ async function main() {
       }
       // --key wins if given explicitly; DAD_TEST_API_KEY is the safer default
       // for CI/shell use (argv shows up in shell history/logs).
-      await runTest(positional[0], flags.key ?? process.env.DAD_TEST_API_KEY);
+      await runTest(positional[0], flags.key ?? process.env.DAD_TEST_API_KEY, {
+        skipIntegrity: flags['skip-integrity'] === 'true',
+      });
       break;
     case 'bundle':
     case 'build':

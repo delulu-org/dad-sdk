@@ -147,7 +147,7 @@ export function validateMetaResponse(raw: unknown): { valid: boolean; errors: st
   const m = raw as Record<string, any>;
   const errors: string[] = [];
 
-  const imdb_id = m.imdb_id !== undefined ? m.imdb_id : m.imdbId;
+  const imdb_id = checkDualKey(m, 'imdb_id', 'imdbId', errors);
   if (imdb_id !== undefined && imdb_id !== null && typeof imdb_id !== 'string') {
     errors.push(`'imdb_id' must be a string`);
   }
@@ -160,7 +160,7 @@ export function validateMetaResponse(raw: unknown): { valid: boolean; errors: st
   }
 
   // Enforce overall_imdb_rating: positive float 0.0 to 10.0
-  const overall_imdb_rating = m.overall_imdb_rating !== undefined ? m.overall_imdb_rating : m.overallImdbRating;
+  const overall_imdb_rating = checkDualKey(m, 'overall_imdb_rating', 'overallImdbRating', errors);
   if (overall_imdb_rating !== undefined && overall_imdb_rating !== null) {
     if (typeof overall_imdb_rating !== 'number' || !Number.isFinite(overall_imdb_rating)) {
       errors.push(
@@ -174,7 +174,7 @@ export function validateMetaResponse(raw: unknown): { valid: boolean; errors: st
   }
 
   // Enforce episode_imdb_ratings: map of positive integer -> float 0.0 to 10.0
-  const episode_imdb_ratings = m.episode_imdb_ratings !== undefined ? m.episode_imdb_ratings : m.episodeImdbRatings;
+  const episode_imdb_ratings = checkDualKey(m, 'episode_imdb_ratings', 'episodeImdbRatings', errors);
   if (episode_imdb_ratings !== undefined && episode_imdb_ratings !== null) {
     if (typeof episode_imdb_ratings !== 'object' || Array.isArray(episode_imdb_ratings)) {
       errors.push(
@@ -203,7 +203,7 @@ export function validateMetaResponse(raw: unknown): { valid: boolean; errors: st
 
   validateRtRating('tomatometer', m.tomatometer, TOMATOMETER_STATES, errors);
   validateRtRating('popcornmeter', m.popcornmeter, POPCORNMETER_STATES, errors);
-  const metacritic_score = m.metacritic_score !== undefined ? m.metacritic_score : m.metacriticScore;
+  const metacritic_score = checkDualKey(m, 'metacritic_score', 'metacriticScore', errors);
   validateIntPercentRating('metacritic_score', metacritic_score, errors);
 
   return { valid: errors.length === 0, errors };
@@ -446,6 +446,32 @@ const TORRENT_ONLY_FIELDS = [
   'seeders',
 ] as const;
 
+const HEADER_NAME_RE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+const FORBIDDEN_PROXY_HEADERS = new Set([
+  'host',
+  'content-length',
+  'transfer-encoding',
+  'connection',
+  'keep-alive',
+  'proxy-authenticate',
+  'proxy-authorization',
+  'te',
+  'trailer',
+  'upgrade',
+]);
+
+function checkDualKey(
+  obj: Record<string, any>,
+  snake: string,
+  camel: string,
+  errors: string[]
+): any {
+  if (obj[snake] !== undefined && obj[camel] !== undefined) {
+    errors.push(`Specify either '${snake}' or '${camel}', not both`);
+  }
+  return obj[snake] !== undefined ? obj[snake] : obj[camel];
+}
+
 /**
  * Validates a stream candidate against the playback contract:
  * - structural fields (`type`, `title`) plus the type's own identity field:
@@ -478,7 +504,7 @@ export function validateStreamItem(item: unknown): { valid: boolean; errors: str
   // Presence test is `!== undefined`, not truthiness - `null` on a field the
   // contract declares inapplicable is still an error, not "unset".
   if (s.type === 'direct') {
-    const stream_url = s.stream_url !== undefined ? s.stream_url : s.streamUrl;
+    const stream_url = checkDualKey(s, 'stream_url', 'streamUrl', errors);
     if (!stream_url || typeof stream_url !== 'string' || stream_url.trim() === '') {
       errors.push(`Missing or invalid non-empty 'stream_url' string`);
     } else if (!isHttpsUrl(stream_url)) {
@@ -506,7 +532,7 @@ export function validateStreamItem(item: unknown): { valid: boolean; errors: str
   }
 
   if (s.type === 'direct') {
-    const needs_proxy = s.needs_proxy !== undefined ? s.needs_proxy : s.needsProxy;
+    const needs_proxy = checkDualKey(s, 'needs_proxy', 'needsProxy', errors);
     if (needs_proxy === true) {
       if (!s.headers || typeof s.headers !== 'object' || Array.isArray(s.headers)) {
         errors.push(`'needs_proxy: true' requires a non-empty 'headers' object (e.g. { Referer, User-Agent })`);
@@ -516,8 +542,19 @@ export function validateStreamItem(item: unknown): { valid: boolean; errors: str
           errors.push(`'needs_proxy: true' requires a non-empty 'headers' object - empty headers are meaningless`);
         } else {
           for (const k of keys) {
-            if (typeof s.headers[k] !== 'string') {
+            if (!HEADER_NAME_RE.test(k) || /[\r\n\0]/.test(k)) {
+              errors.push(`Invalid HTTP header name '${truncateForError(k)}'`);
+              continue;
+            }
+            if (FORBIDDEN_PROXY_HEADERS.has(k.toLowerCase())) {
+              errors.push(`Forbidden proxy header '${k}' is not allowed in stream 'headers'`);
+              continue;
+            }
+            const val = s.headers[k];
+            if (typeof val !== 'string') {
               errors.push(`Header '${k}' must be a string value`);
+            } else if (/[\r\n\0]/.test(val)) {
+              errors.push(`Header '${k}' value must not contain CR, LF, or NUL characters`);
             }
           }
         }
@@ -535,7 +572,7 @@ export function validateStreamItem(item: unknown): { valid: boolean; errors: str
       );
     }
 
-    const info_hash = s.info_hash !== undefined ? s.info_hash : s.infoHash;
+    const info_hash = checkDualKey(s, 'info_hash', 'infoHash', errors);
     if (typeof info_hash !== 'string' || info_hash.trim() === '') {
       errors.push(
         `Torrent items require an 'info_hash' - a torrent has no URL, so the BTIH hash is its identity ` +
@@ -548,7 +585,7 @@ export function validateStreamItem(item: unknown): { valid: boolean; errors: str
       );
     }
 
-    const file_idx = s.file_idx !== undefined ? s.file_idx : s.fileIdx;
+    const file_idx = checkDualKey(s, 'file_idx', 'fileIdx', errors);
     if (file_idx === undefined || file_idx === null) {
       errors.push(
         `Torrent items require 'file_idx' - the zero-based index of the file you mean. ` +
@@ -589,7 +626,7 @@ export function validateStreamItem(item: unknown): { valid: boolean; errors: str
   }
 
   // Shape is validated, content is not - see the field's doc comment.
-  const audio_languages = s.audio_languages !== undefined ? s.audio_languages : s.audioLanguages;
+  const audio_languages = checkDualKey(s, 'audio_languages', 'audioLanguages', errors);
   if (audio_languages === undefined || audio_languages === null) {
     errors.push(
       `Missing 'audio_languages' - it is required because every stream has audio. Use [] if you cannot tell.`
@@ -609,7 +646,7 @@ export function validateStreamItem(item: unknown): { valid: boolean; errors: str
     }
   }
 
-  const audio_format = s.audio_format !== undefined ? s.audio_format : s.audioFormat;
+  const audio_format = checkDualKey(s, 'audio_format', 'audioFormat', errors);
   if (audio_format !== undefined && audio_format !== null) {
     if (typeof audio_format !== 'string' || audio_format.trim() === '') {
       errors.push(`'audio_format' must be a non-empty string when present (e.g. "Dolby Atmos")`);
@@ -728,7 +765,7 @@ export function validateSubtitleItems(items: unknown): { valid: boolean; errors:
       errors.push(`Subtitle item #${i + 1}: must be an object`);
       return;
     }
-    const lang_code = s.lang_code !== undefined ? s.lang_code : s.langCode;
+    const lang_code = checkDualKey(s, 'lang_code', 'langCode', errors);
     if (typeof lang_code !== 'string' || lang_code.trim() === '') {
       errors.push(`Subtitle item #${i + 1}: missing or invalid non-empty 'lang_code' string`);
     }
@@ -789,7 +826,7 @@ export function validateHealthPong(raw: unknown): { valid: boolean; errors: stri
     errors.push("'ok' must be boolean true");
   }
 
-  const addon_id = obj.addon_id !== undefined ? obj.addon_id : obj.addonId;
+  const addon_id = checkDualKey(obj, 'addon_id', 'addonId', errors);
   if (typeof addon_id !== 'string' || addon_id.trim() === '') {
     errors.push("Missing or invalid non-empty 'addon_id' string");
   }

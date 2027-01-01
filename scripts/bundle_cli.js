@@ -20,6 +20,7 @@ await esbuild.build({
   },
   external: [
     ...nodeBuiltins,
+    'quickjs-emscripten',
     '../manifest.js',
     '../responses.js',
     '../fixtures.js',

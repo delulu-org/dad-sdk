@@ -30,7 +30,7 @@ import {
 } from '../responses.js';
 import type { DadTestFixture } from '../fixtures.js';
 import { DAD_TEST_FIXTURES } from '../fixtures.js';
-import { testJsAddon } from './probe_js.js';
+import { testJsAddon, assertSafeFetchUrl, MAX_JS_BUNDLE_BYTES } from './probe_js.js';
 
 interface ProbeResult {
   route: DadRoute;
@@ -56,7 +56,13 @@ const REQUEST_TIMEOUT_MS = 15000;
 
 async function fetchJson(url: string, apiKey?: string): Promise<{ status: number; data: unknown }> {
   const headers: Record<string, string> = {};
-  if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
+  if (apiKey) {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' && !isLoopbackOrigin(parsed.origin)) {
+      throw new Error(`Refusing to send API key over insecure HTTP URL '${url}'`);
+    }
+    headers['Authorization'] = `Bearer ${apiKey}`;
+  }
   const res = await fetch(url, { headers, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
   const text = await res.text();
   let data: unknown;
@@ -66,6 +72,23 @@ async function fetchJson(url: string, apiKey?: string): Promise<{ status: number
     throw new Error(`Non-JSON response (${res.status}): ${truncate(text, 200)}`);
   }
   return { status: res.status, data };
+}
+
+async function fetchBundleBytes(url: string, maxBytes: number): Promise<Buffer> {
+  await assertSafeFetchUrl(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch bundle from '${url}': ${res.status}`);
+  }
+  const cl = res.headers.get('content-length');
+  if (cl && Number(cl) > maxBytes) {
+    throw new Error(`Bundle content-length (${cl} bytes) exceeds ${maxBytes} byte limit`);
+  }
+  const arr = new Uint8Array(await res.arrayBuffer());
+  if (arr.byteLength > maxBytes) {
+    throw new Error(`Bundle size (${arr.byteLength} bytes) exceeds ${maxBytes} byte limit`);
+  }
+  return Buffer.from(arr);
 }
 
 function truncate(s: string, max: number): string {
@@ -214,7 +237,8 @@ function classifyResponse(args: {
 export async function testAddon(
   manifestUrl: string,
   fixtures: DadTestFixture[] = DAD_TEST_FIXTURES,
-  apiKey?: string
+  apiKey?: string,
+  prefetchedManifest?: { status: number; data: unknown }
 ): Promise<{
   manifest: { name: string; id: string; capabilities: DadCapability[] };
   results: ProbeResult[];
@@ -224,7 +248,8 @@ export async function testAddon(
   /** Every probe was answered by a declared key gate - the data path is untested. */
   gateExercisedOnly: boolean;
 }> {
-  const manifestRes = await fetchJson(manifestUrl, apiKey);
+  // Never send API keys on manifest fetches (manifests are public by contract).
+  const manifestRes = prefetchedManifest ?? (await fetchJson(manifestUrl));
   if (manifestRes.status !== 200) {
     throw new Error(
       `Manifest did not return 200 - got ${manifestRes.status}. Is the addon deployed and serving ${manifestUrl}?`
@@ -339,7 +364,11 @@ const STATUS_MARK: Record<ProbeResult['status'], string> = {
   fail: STATUS_MARKS[2],
 };
 
-export async function runTest(target: string, apiKey?: string): Promise<void> {
+export async function runTest(
+  target: string,
+  apiKey?: string,
+  opts: { skipIntegrity?: boolean } = {}
+): Promise<void> {
   let out: {
     manifest: { name: string; id: string; capabilities: DadCapability[] };
     results: ProbeResult[];
@@ -351,19 +380,24 @@ export async function runTest(target: string, apiKey?: string): Promise<void> {
   try {
     const isUrl = /^https?:\/\//i.test(target);
     if (isUrl) {
-      // First fetch the target manifest
-      const { data } = await fetchJson(target, apiKey);
+      // Never send API key when fetching manifest.json (public contract endpoint).
+      const manifestRes = await fetchJson(target);
+      if (manifestRes.status !== 200) {
+        throw new Error(
+          `Manifest did not return 200 - got ${manifestRes.status}. Is the addon deployed and serving ${target}?`
+        );
+      }
+      const { data } = manifestRes;
       if (data && typeof data === 'object' && (data as any).type === 'js') {
-        const jsManifest = data as JsDadManifest;
-        // Fetch bundle code
-        const bundleRes = await fetch(jsManifest.bundle.url, { signal: AbortSignal.timeout(15000) });
-        if (!bundleRes.ok) {
-          throw new Error(`Failed to fetch bundle from '${jsManifest.bundle.url}': ${bundleRes.status}`);
+        const manifestCheck = validateManifest(data);
+        if (!manifestCheck.valid) {
+          throw new Error(`Manifest at ${target} is invalid: ${manifestCheck.errors.join('; ')}`);
         }
-        const bundleCode = await bundleRes.text();
-        out = await testJsAddon(jsManifest, bundleCode, DAD_TEST_FIXTURES, apiKey);
+        const jsManifest = data as JsDadManifest;
+        const bundleBytes = await fetchBundleBytes(jsManifest.bundle.url, MAX_JS_BUNDLE_BYTES);
+        out = await testJsAddon(jsManifest, bundleBytes, DAD_TEST_FIXTURES, apiKey);
       } else {
-        out = await testAddon(target, DAD_TEST_FIXTURES, apiKey);
+        out = await testAddon(target, DAD_TEST_FIXTURES, apiKey, manifestRes);
       }
     } else {
       // Local target
@@ -402,8 +436,10 @@ export async function runTest(target: string, apiKey?: string): Promise<void> {
         if (!bundlePath || !fs.existsSync(bundlePath)) {
           throw new Error(`Could not locate bundle.js. Run 'dad bundle' first to compile your addon.`);
         }
-        const bundleCode = fs.readFileSync(bundlePath, 'utf-8');
-        out = await testJsAddon(manifestRaw as JsDadManifest, bundleCode, DAD_TEST_FIXTURES, apiKey);
+        const bundleBytes = fs.readFileSync(bundlePath);
+        out = await testJsAddon(manifestRaw as JsDadManifest, bundleBytes, DAD_TEST_FIXTURES, apiKey, {
+          skipIntegrity: opts.skipIntegrity,
+        });
       } else if (manifestRaw.type === 'http') {
         const probeUrl = `${manifestRaw.baseUrl.replace(/\/+$/, '')}/manifest.json`;
         out = await testAddon(probeUrl, DAD_TEST_FIXTURES, apiKey);

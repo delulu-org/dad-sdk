@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { builtinModules } from 'node:module';
 import type { Plugin } from 'esbuild';
 import { validateManifest } from '../manifest.js';
 
@@ -30,41 +31,26 @@ async function loadEsbuild(): Promise<any> {
   }
 }
 
-const FORBIDDEN_MODULES = new Set([
-  'fs',
-  'node:fs',
-  'net',
-  'node:net',
-  'tls',
-  'node:tls',
-  'child_process',
-  'node:child_process',
-  'worker_threads',
-  'node:worker_threads',
-  'cluster',
-  'node:cluster',
-  'os',
-  'node:os',
-  'dgram',
-  'node:dgram',
-  'dns',
-  'node:dns',
-  'http',
-  'node:http',
-  'https',
-  'node:https',
-]);
+const BUILTIN_BASE_MODULES = new Set(
+  builtinModules.map((m) => (m.startsWith('node:') ? m.slice(5) : m).split('/')[0])
+);
+
+function isForbiddenNodeModule(specifier: string): boolean {
+  if (specifier.startsWith('node:')) return true;
+  const base = specifier.split('/')[0];
+  return BUILTIN_BASE_MODULES.has(base);
+}
 
 /**
- * Esbuild plugin that intercepts forbidden Node.js modules and throws a helpful
- * error explaining the sandbox constraints.
+ * Esbuild plugin that intercepts ALL Node.js built-in modules (including subpaths
+ * like `fs/promises` and `node:*` imports) and fails the build clearly.
  */
 function createSandboxShieldPlugin(): Plugin {
   return {
     name: 'dad-sandbox-shield',
     setup(build) {
       build.onResolve({ filter: /.*/ }, (args) => {
-        if (FORBIDDEN_MODULES.has(args.path)) {
+        if (isForbiddenNodeModule(args.path)) {
           return {
             errors: [
               {
